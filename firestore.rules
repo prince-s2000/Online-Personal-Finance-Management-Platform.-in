@@ -1,0 +1,414 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'rajatyadav0401@gmail.com'
+      );
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidEmailStr(e) {
+      return e is string && e.size() >= 3 && e.size() <= 150 && e.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidCategory(c) {
+      return c is string && c in [
+        'Housing',
+        'Food & Dining',
+        'Transportation',
+        'Utilities',
+        'Healthcare',
+        'Entertainment',
+        'Shopping',
+        'Travel',
+        'Education',
+        'Other'
+      ];
+    }
+
+    // Entity validation blueprints
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'role', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isValidEmailStr(data.email)
+        && data.role in ['user', 'admin']
+        && data.status in ['active', 'suspended', 'pending']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['userId', 'title', 'amount', 'category', 'date', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'amount', 'category', 'date', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000
+        && isValidCategory(data.category)
+        && isValidDateStr(data.date)
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['userId', 'category', 'amount', 'duration', 'alertThreshold', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'category', 'amount', 'duration', 'alertThreshold', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && isValidCategory(data.category)
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 10000000
+        && data.duration in ['Weekly', 'Monthly', 'Quarterly', 'Annual']
+        && (data.alertThreshold is int || data.alertThreshold is float) && data.alertThreshold >= 50 && data.alertThreshold <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data) {
+      return data.keys().hasAll(['userId', 'description', 'targetAmount', 'currentAmount', 'deadline', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'description', 'targetAmount', 'currentAmount', 'deadline', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 140
+        && (data.targetAmount is int || data.targetAmount is float) && data.targetAmount > 0 && data.targetAmount <= 100000000
+        && (data.currentAmount is int || data.currentAmount is float) && data.currentAmount >= 0 && data.currentAmount <= 100000000
+        && isValidDateStr(data.deadline)
+        && data.status in ['active', 'achieved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'userEmail', 'serviceType',
+          'advisorName', 'date', 'timeSlot', 'notes', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'userEmail', 'serviceType',
+          'advisorName', 'date', 'timeSlot', 'notes', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && isValidEmailStr(data.userEmail)
+        && data.serviceType in [
+          'Financial Planning Review',
+          'Tax & Expense Audit',
+          'Budget Strategy Session',
+          'Goal & Investment Advisory'
+        ]
+        && data.advisorName in [
+          'Elena Vance, CFP',
+          'Marcus Chen, CPA',
+          'Priya Nair, CFA'
+        ]
+        && isValidDateStr(data.date)
+        && data.timeSlot in ['09:00 AM', '10:30 AM', '01:00 PM', '02:30 PM', '04:00 PM']
+        && data.notes is string && data.notes.size() <= 300
+        && data.status in ['confirmed', 'cancelled', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSecuritySettings(data) {
+      return data.keys().hasAll([
+          'encryptionStandard', 'requireMfaForAdmins', 'sessionTimeoutMinutes',
+          'ipAllowlistEnabled', 'auditLoggingLevel', 'dataMaskingEnabled',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'encryptionStandard', 'requireMfaForAdmins', 'sessionTimeoutMinutes',
+          'ipAllowlistEnabled', 'auditLoggingLevel', 'dataMaskingEnabled',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.encryptionStandard in ['AES-256-GCM', 'ChaCha20-Poly1305']
+        && data.requireMfaForAdmins is bool
+        && (data.sessionTimeoutMinutes is int || data.sessionTimeoutMinutes is float)
+        && data.sessionTimeoutMinutes >= 5 && data.sessionTimeoutMinutes <= 1440
+        && data.ipAllowlistEnabled is bool
+        && data.auditLoggingLevel in ['standard', 'strict', 'forensic']
+        && data.dataMaskingEnabled is bool
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSystemSettings(data) {
+      return data.keys().hasAll([
+          'defaultCurrency', 'fiscalMonthStartDay', 'budgetAlertsEnabled',
+          'goalAutoMilestoneEnabled', 'maintenanceMode', 'allowNewRegistrations',
+          'retentionDays', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'defaultCurrency', 'fiscalMonthStartDay', 'budgetAlertsEnabled',
+          'goalAutoMilestoneEnabled', 'maintenanceMode', 'allowNewRegistrations',
+          'retentionDays', 'updatedBy', 'updatedAt'
+        ])
+        && data.defaultCurrency in ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'INR']
+        && (data.fiscalMonthStartDay is int || data.fiscalMonthStartDay is float)
+        && data.fiscalMonthStartDay >= 1 && data.fiscalMonthStartDay <= 28
+        && data.budgetAlertsEnabled is bool
+        && data.goalAutoMilestoneEnabled is bool
+        && data.maintenanceMode is bool
+        && data.allowNewRegistrations is bool
+        && (data.retentionDays is int || data.retentionDays is float)
+        && data.retentionDays >= 30 && data.retentionDays <= 3650
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'category', 'action', 'summary', 'severity', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorEmail', 'category', 'action', 'summary', 'severity', 'createdAt'])
+        && isValidId(data.actorUid)
+        && isValidEmailStr(data.actorEmail)
+        && data.category in ['user_management', 'security_policy', 'system_settings', 'compliance_event']
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 100
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.severity in ['info', 'warning', 'critical']
+        && data.createdAt is timestamp;
+    }
+
+    // /users/{userId}
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().uid == request.auth.uid && incoming().role == 'user' && incoming().status == 'active')
+          || isAdmin()
+        );
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']))
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // /admins/{adminUid}
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(adminUid)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == adminUid
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // /expenses/{expenseId}
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'category', 'date', 'notes', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(expenseId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // /budgets/{budgetId}
+    match /budgets/{budgetId} {
+      allow get: if isSignedIn() && isValidId(budgetId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(budgetId)
+        && isValidBudget(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(budgetId)
+        && isValidBudget(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'amount', 'duration', 'alertThreshold', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(budgetId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // /goals/{goalId}
+    match /goals/{goalId} {
+      allow get: if isSignedIn() && isValidId(goalId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(goalId)
+        && isValidGoal(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(goalId)
+        && isValidGoal(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().userId == request.auth.uid
+            && existing().status != 'achieved'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'targetAmount', 'currentAmount', 'deadline', 'status', 'updatedAt']))
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(goalId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // /bookings/{bookingId}
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().userId == request.auth.uid
+            && existing().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['serviceType', 'advisorName', 'date', 'timeSlot', 'notes', 'status', 'updatedAt'])
+            && incoming().status in ['confirmed', 'cancelled'])
+          || isAdmin()
+        );
+      allow delete: if isSignedIn() && isValidId(bookingId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // /securitySettings/{settingId}
+    match /securitySettings/{settingId} {
+      allow get: if isAdmin() && isValidId(settingId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidSecuritySettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidSecuritySettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'encryptionStandard', 'requireMfaForAdmins', 'sessionTimeoutMinutes',
+          'ipAllowlistEnabled', 'auditLoggingLevel', 'dataMaskingEnabled',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // /systemSettings/{settingId}
+    match /systemSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidSystemSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidSystemSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'defaultCurrency', 'fiscalMonthStartDay', 'budgetAlertsEnabled',
+          'goalAutoMilestoneEnabled', 'maintenanceMode', 'allowNewRegistrations',
+          'retentionDays', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // /auditLogs/{logId}
+    match /auditLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

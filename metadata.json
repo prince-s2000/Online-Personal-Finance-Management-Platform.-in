@@ -1,0 +1,8 @@
+{
+  "name": "Remix ClearLedger",
+  "description": "Personal finance management platform for tracking expenses, managing budgets and financial goals, and administering user accounts, data security, and system settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

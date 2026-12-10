@@ -1,0 +1,527 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Registered platform user or administrator profile with role and account status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier for the user account."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Full display name of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "User email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Access control role assigned to the account."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended", "pending"],
+          "description": "Account lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last account update."
+        }
+      },
+      "required": ["uid", "name", "email", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit administrator role grant keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID granted admin access."
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator who granted the role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Personal expense ledger entry tracked by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Merchant or expense description."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Monetary expense amount (> 0)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Housing",
+            "Food & Dining",
+            "Transportation",
+            "Utilities",
+            "Healthcare",
+            "Entertainment",
+            "Shopping",
+            "Travel",
+            "Education",
+            "Other"
+          ],
+          "description": "Expense category."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Expense date in YYYY-MM-DD format."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional notes for the expense."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["userId", "title", "amount", "category", "date", "notes", "createdAt", "updatedAt"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Category spending budget configured by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Housing",
+            "Food & Dining",
+            "Transportation",
+            "Utilities",
+            "Healthcare",
+            "Entertainment",
+            "Shopping",
+            "Travel",
+            "Education",
+            "Other"
+          ],
+          "description": "Category governed by this budget."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Budget spending limit (> 0)."
+        },
+        "duration": {
+          "type": "string",
+          "enum": ["Weekly", "Monthly", "Quarterly", "Annual"],
+          "description": "Budget cycle duration."
+        },
+        "alertThreshold": {
+          "type": "number",
+          "description": "Percentage threshold (50-100) for budget warning."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["userId", "category", "amount", "duration", "alertThreshold", "createdAt", "updatedAt"]
+    },
+    "FinancialGoal": {
+      "title": "FinancialGoal",
+      "description": "Personal savings or debt payoff target with deadline and progress.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Goal title or description."
+        },
+        "targetAmount": {
+          "type": "number",
+          "description": "Target monetary amount (> 0)."
+        },
+        "currentAmount": {
+          "type": "number",
+          "description": "Amount saved toward the goal (>= 0)."
+        },
+        "deadline": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Target completion date in YYYY-MM-DD format."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "achieved"],
+          "description": "Goal completion status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["userId", "description", "targetAmount", "currentAmount", "deadline", "status", "createdAt", "updatedAt"]
+    },
+    "SecuritySettings": {
+      "title": "SecuritySettings",
+      "description": "Platform-wide encryption and access control policies managed by administrators.",
+      "type": "object",
+      "properties": {
+        "encryptionStandard": {
+          "type": "string",
+          "enum": ["AES-256-GCM", "ChaCha20-Poly1305"],
+          "description": "Active encryption cipher policy."
+        },
+        "requireMfaForAdmins": {
+          "type": "boolean",
+          "description": "Whether multi-factor authentication is enforced for admins."
+        },
+        "sessionTimeoutMinutes": {
+          "type": "number",
+          "description": "Idle session timeout in minutes (5-1440)."
+        },
+        "ipAllowlistEnabled": {
+          "type": "boolean",
+          "description": "Whether admin IP allowlisting is enforced."
+        },
+        "auditLoggingLevel": {
+          "type": "string",
+          "enum": ["standard", "strict", "forensic"],
+          "description": "Granularity of security audit capture."
+        },
+        "dataMaskingEnabled": {
+          "type": "boolean",
+          "description": "Whether sensitive account identifiers are masked in reports."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of administrator who updated the security policy."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last policy change."
+        }
+      },
+      "required": [
+        "encryptionStandard",
+        "requireMfaForAdmins",
+        "sessionTimeoutMinutes",
+        "ipAllowlistEnabled",
+        "auditLoggingLevel",
+        "dataMaskingEnabled",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Platform-wide preferences and feature flags managed by administrators.",
+      "type": "object",
+      "properties": {
+        "defaultCurrency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "JPY", "CAD", "INR"],
+          "description": "Default currency code used across workspaces."
+        },
+        "fiscalMonthStartDay": {
+          "type": "number",
+          "description": "Day of month (1-28) when monthly budget cycles start."
+        },
+        "budgetAlertsEnabled": {
+          "type": "boolean",
+          "description": "Enable threshold alerts on user budgets."
+        },
+        "goalAutoMilestoneEnabled": {
+          "type": "boolean",
+          "description": "Automatically mark goals achieved when currentAmount reaches targetAmount."
+        },
+        "maintenanceMode": {
+          "type": "boolean",
+          "description": "Display maintenance banner and restrict non-admin writes."
+        },
+        "allowNewRegistrations": {
+          "type": "boolean",
+          "description": "Allow new user onboarding."
+        },
+        "retentionDays": {
+          "type": "number",
+          "description": "Audit and financial record retention period in days (30-3650)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of administrator who updated system settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last system settings update."
+        }
+      },
+      "required": [
+        "defaultCurrency",
+        "fiscalMonthStartDay",
+        "budgetAlertsEnabled",
+        "goalAutoMilestoneEnabled",
+        "maintenanceMode",
+        "allowNewRegistrations",
+        "retentionDays",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and security event log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator performing the action."
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Email of the administrator performing the action."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["user_management", "security_policy", "system_settings", "compliance_event"],
+          "description": "Audit log classification."
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Short action identifier."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Human-readable audit summary."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "critical"],
+          "description": "Event severity classification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the event."
+        }
+      },
+      "required": ["actorUid", "actorEmail", "category", "action", "summary", "severity", "createdAt"]
+    },
+    "AppointmentBooking": {
+      "title": "AppointmentBooking",
+      "description": "Financial consultation appointment booked by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "Financial Planning Review",
+            "Tax & Expense Audit",
+            "Budget Strategy Session",
+            "Goal & Investment Advisory"
+          ]
+        },
+        "advisorName": {
+          "type": "string",
+          "enum": [
+            "Elena Vance, CFP",
+            "Marcus Chen, CPA",
+            "Priya Nair, CFA"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timeSlot": {
+          "type": "string",
+          "enum": ["09:00 AM", "10:30 AM", "01:00 PM", "02:30 PM", "04:00 PM"]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "cancelled", "completed"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "userEmail",
+        "serviceType",
+        "advisorName",
+        "date",
+        "timeSlot",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User account records readable only by owner or administrator."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Administrator privilege registry keyed by Firebase Auth UID."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Personal expense records owned by individual users."
+    },
+    "/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "Personal spending budgets owned by individual users."
+    },
+    "/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/FinancialGoal" },
+      "description": "Personal financial goals owned by individual users."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/AppointmentBooking" },
+      "description": "Financial consultation bookings owned by individual users."
+    },
+    "/securitySettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SecuritySettings" },
+      "description": "Global platform security configuration accessible only by administrators."
+    },
+    "/systemSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global platform configuration readable by signed-in users and writable by administrators."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrative, security, and configuration audit trail."
+    }
+  }
+}
